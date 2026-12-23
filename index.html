@@ -138,11 +138,19 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
    const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
    const m=svg.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};
  }
- layer.addEventListener('dblclick',e=>{
-   const c=e.target.closest('circle.pin');if(!c)return;
-   e.preventDefault();e.stopPropagation();toggle(c);
- },true);
+ // Detect the two clicks ourselves: the normal single-click handler redraws
+ // the SVG pin after opening its information panel, so the browser's native
+ // dblclick event can be lost because its target has been replaced.
+ let lastPinClick=null;
  layer.addEventListener('click',e=>{
+   const c=e.target.closest('circle.pin');
+   if(!c)return;
+   const id=idFor(c),now=Date.now();
+   if(lastPinClick&&lastPinClick.id===id&&now-lastPinClick.time<550){
+     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+     lastPinClick=null;toggle(c);suppressClick=true;return;
+   }
+   lastPinClick={id,time:now};
    if(editing||suppressClick){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();suppressClick=false}
  },true);
  layer.addEventListener('pointerdown',e=>{
