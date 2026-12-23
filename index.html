@@ -124,7 +124,7 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
  if(!svg||!layer||!hint)return;
  const KEY='scottishLighthouseRegister.pinPositions.v1';
  let positions={};try{positions=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(_){}
- let editing=null, active=null, lastTouchTap=null, suppressClick=false;
+ let editing=null, active=null, activeOriginalRadius=null, lastTouchTap=null, suppressClick=false;
  const idFor=c=>c.querySelector('title')?.textContent?.trim();
  const readPos=c=>{const id=idFor(c);return id&&positions[id]?positions[id]:null};
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(positions))}catch(_){hint.textContent='Could not save this pin position on this device.';hint.classList.add('show')}};
@@ -166,7 +166,7 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
  },true);
  layer.addEventListener('pointerdown',e=>{
    const c=e.target.closest('circle.pin');if(!c||editing!==c)return;
-   e.preventDefault();e.stopPropagation();active=c;c.setPointerCapture?.(e.pointerId);c.classList.add('pin-moving');
+   e.preventDefault();e.stopPropagation();active=c;activeOriginalRadius=c.getAttribute('r');c.setAttribute('r','2.5');c.setPointerCapture?.(e.pointerId);c.classList.add('pin-moving');
  },true);
  layer.addEventListener('pointermove',e=>{
    if(!active||!active.hasPointerCapture?.(e.pointerId))return;
@@ -177,7 +177,7 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
    if(!active||!active.hasPointerCapture?.(e.pointerId))return;
    e.preventDefault();e.stopPropagation();
    const c=active,id=idFor(c);if(id){positions[id]={x:Number(c.getAttribute('cx')),y:Number(c.getAttribute('cy'))};save()}
-   active=null;c.classList.remove('pin-moving');decorate();
+   active=null;c.classList.remove('pin-moving');if(activeOriginalRadius!==null)c.setAttribute('r',activeOriginalRadius);activeOriginalRadius=null;decorate();
    if(e.pointerType==='touch'){
      const now=Date.now(),p={x:e.clientX,y:e.clientY};
      if(lastTouchTap&&now-lastTouchTap.time<420&&Math.hypot(p.x-lastTouchTap.x,p.y-lastTouchTap.y)<28){
