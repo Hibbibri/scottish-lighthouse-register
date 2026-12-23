@@ -99,4 +99,77 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
  apply();
 })();
 </script>
+
+<style>
+#pins circle.pin.pin-move-ready{cursor:grab;stroke:#102b3f;stroke-width:2.5;paint-order:stroke;touch-action:none}
+#pins circle.pin.pin-moving{cursor:grabbing;stroke:#ffb000;stroke-width:4;paint-order:stroke;filter:drop-shadow(0 1px 3px #173448)}
+#pinMoveHint{position:fixed;z-index:30;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 14px;border-radius:10px;background:#102b3f;color:#fff;font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 3px 14px #0003;display:none;text-align:center}
+#pinMoveHint.show{display:block}
+</style>
+<div id="pinMoveHint" role="status" aria-live="polite"></div>
+<script>
+(()=>{
+ const svg=document.getElementById('mapSvg'), layer=document.getElementById('pins'), hint=document.getElementById('pinMoveHint');
+ if(!svg||!layer||!hint)return;
+ const KEY='scottishLighthouseRegister.pinPositions.v1';
+ let positions={};try{positions=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(_){}
+ let editing=null, active=null, lastTouchTap=null, suppressClick=false;
+ const idFor=c=>c.querySelector('title')?.textContent?.trim();
+ const readPos=c=>{const id=idFor(c);return id&&positions[id]?positions[id]:null};
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(positions))}catch(_){hint.textContent='Could not save this pin position on this device.';hint.classList.add('show')}};
+ function decorate(){
+   layer.querySelectorAll('circle.pin').forEach(c=>{
+     c.classList.toggle('pin-move-ready',editing===c);
+     c.classList.toggle('pin-moving',active===c);
+     c.style.touchAction=editing===c?'none':'';
+   });
+ }
+ function applySaved(){
+   layer.querySelectorAll('circle.pin').forEach(c=>{const p=readPos(c);if(p){c.setAttribute('cx',p.x);c.setAttribute('cy',p.y)}});
+   decorate();
+ }
+ function say(message,show=true){hint.textContent=message;hint.classList.toggle('show',show)}
+ function toggle(c){
+   if(!c)return;
+   if(editing===c){editing=null;active=null;decorate();say('Pin position saved on this device.');setTimeout(()=>say('',false),2200)}
+   else {editing=c;active=null;decorate();say('Move mode: drag this pin to its new position, then double-click or double-tap it again to finish.')}
+ }
+ function localPoint(e){
+   const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+   const m=svg.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};
+ }
+ layer.addEventListener('dblclick',e=>{
+   const c=e.target.closest('circle.pin');if(!c)return;
+   e.preventDefault();e.stopPropagation();toggle(c);
+ },true);
+ layer.addEventListener('click',e=>{
+   if(editing||suppressClick){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();suppressClick=false}
+ },true);
+ layer.addEventListener('pointerdown',e=>{
+   const c=e.target.closest('circle.pin');if(!c||editing!==c)return;
+   e.preventDefault();e.stopPropagation();active=c;c.setPointerCapture?.(e.pointerId);c.classList.add('pin-moving');
+ },true);
+ layer.addEventListener('pointermove',e=>{
+   if(!active||!active.hasPointerCapture?.(e.pointerId))return;
+   e.preventDefault();e.stopPropagation();const p=localPoint(e);
+   active.setAttribute('cx',p.x);active.setAttribute('cy',p.y);
+ },true);
+ function finishPointer(e){
+   if(!active||!active.hasPointerCapture?.(e.pointerId))return;
+   e.preventDefault();e.stopPropagation();
+   const c=active,id=idFor(c);if(id){positions[id]={x:Number(c.getAttribute('cx')),y:Number(c.getAttribute('cy'))};save()}
+   active=null;c.classList.remove('pin-moving');decorate();
+   if(e.pointerType==='touch'){
+     const now=Date.now(),p={x:e.clientX,y:e.clientY};
+     if(lastTouchTap&&now-lastTouchTap.time<420&&Math.hypot(p.x-lastTouchTap.x,p.y-lastTouchTap.y)<28){
+       lastTouchTap=null;toggle(c);suppressClick=true;
+     }else lastTouchTap={time:now,...p};
+   }
+ }
+ layer.addEventListener('pointerup',finishPointer,true);
+ layer.addEventListener('pointercancel',finishPointer,true);
+ const observer=new MutationObserver(applySaved);observer.observe(layer,{childList:true});
+ applySaved();
+})();
+</script>
 </body></html>
