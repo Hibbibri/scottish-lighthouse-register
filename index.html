@@ -191,4 +191,11 @@ $('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=a
  applySaved();
 })();
 </script>
+<script>
+/* Keep the close control working even when personal details append content
+   by replacing the information panel's innerHTML after it first opens. */
+(()=>{const panel=document.getElementById('detail');if(!panel)return;
+panel.addEventListener('click',e=>{const close=e.target.closest('#closeDetail');if(!close)return;e.preventDefault();e.stopPropagation();panel.classList.remove('show');if(typeof selected!=='undefined')selected=null;if(typeof renderPins==='function')renderPins();if(typeof render==='function')render();});
+})();
+</script>
 </body></html>
